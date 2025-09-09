@@ -1,0 +1,246 @@
+QUESTION:
+    Design and implement a console-based Expense Splitter to create groups, add expenses, split
+amounts, and settle balances using OOP in Java.
+Requirements:
+1. Create at least 4 classes:
+   o Member – memberId, name, email, wallet, status.
+   o Group – groupId, name, members, expenses.
+   o Expense – expenseId, payer, amount, description, splitType.
+   o SplitService – splitting logic, balances, settlements.
+2. Each class must include:
+   o ≥4 instance/static variables.
+   o A constructor to initialize values.
+   o ≥5 methods (getters/setters, addExpense(), split(), getBalances(), settle()).
+3. Demonstrate OOPS Concepts:
+   o Inheritance → EqualSplit/PercentSplit/ExactSplit extends Expense.
+   o Method Overloading → addExpense() by equal/percent/exact parameters.
+   o Method Overriding → custom split() per split type.
+   o Polymorphism → compute dues from a List<Expense> polymorphically.
+   o Encapsulation → guard balance updates and settlement states.
+4. Write a Main class (SplitAppMain) to test:
+  o Create groups/members, add expenses with different split types.
+  o Show per-member balances and suggest minimal settlements.
+  o Record settlements and print a cleared-balance report.
+
+SOURCE CODE:
+
+package javaprj;
+import java.util.*;
+import java.util.stream.Collectors;
+
+class Member {
+    private String memberId;
+    private String name;
+    private String email;
+    private double wallet;
+    private double balance; 
+    private String status;
+
+    public Member(String memberId, String name, String email, double wallet) {
+        this.memberId = memberId;
+        this.name = name;
+        this.email = email;
+        this.wallet = wallet;
+        this.balance = 0.0;
+        this.status = "ACTIVE";
+    }
+
+    public String getMemberId() { return memberId; }
+    public String getName() { return name; }
+    public String getEmail() { return email; }
+    public double getWallet() { return wallet; }
+    public double getBalance() { return balance; }
+    public String getStatus() { return status; }
+
+    public void setBalance(double balance) { this.balance = balance; }
+    public void setStatus(String status) { this.status = status; }
+
+    @Override
+    public String toString() {
+        return name + " (Bal: " + String.format("%.2f", balance) + ")";
+    }
+}
+
+
+abstract class Expense {
+    protected String expenseId;
+    protected Member payer;
+    protected double amount;
+    protected String description;
+    protected List<Member> members;
+
+    public Expense(String expenseId, Member payer, double amount, String description, List<Member> members) {
+        this.expenseId = expenseId;
+        this.payer = payer;
+        this.amount = amount;
+        this.description = description;
+        this.members = members;
+    }
+
+    public abstract void split();
+
+    public String getExpenseId() { return expenseId; }
+    public Member getPayer() { return payer; }
+    public double getAmount() { return amount; }
+    public String getDescription() { return description; }
+}
+
+class EqualSplit extends Expense {
+    public EqualSplit(String expenseId, Member payer, double amount, String description, List<Member> members) {
+        super(expenseId, payer, amount, description, members);
+    }
+
+    @Override
+    public void split() {
+        double share = amount / members.size();
+        for (Member m : members) {
+            if (m.equals(payer)) {
+                m.setBalance(m.getBalance() + (amount - share));
+            } else {
+                m.setBalance(m.getBalance() - share);
+            }
+        }
+    }
+}
+
+
+class PercentSplit extends Expense {
+    private Map<Member, Double> percents;
+
+    public PercentSplit(String expenseId, Member payer, double amount, String description,
+                        List<Member> members, Map<Member, Double> percents) {
+        super(expenseId, payer, amount, description, members);
+        this.percents = percents;
+    }
+
+    @Override
+    public void split() {
+        for (Member m : members) {
+            double share = amount * percents.get(m) / 100.0;
+            if (m.equals(payer)) {
+                m.setBalance(m.getBalance() + (amount - share));
+            } else {
+                m.setBalance(m.getBalance() - share);
+            }
+        }
+    }
+}
+
+
+class ExactSplit extends Expense {
+    private Map<Member, Double> exactAmounts;
+
+    public ExactSplit(String expenseId, Member payer, double amount, String description,
+                      List<Member> members, Map<Member, Double> exactAmounts) {
+        super(expenseId, payer, amount, description, members);
+        this.exactAmounts = exactAmounts;
+    }
+
+    @Override
+    public void split() {
+        for (Member m : members) {
+            double share = exactAmounts.get(m);
+            if (m.equals(payer)) {
+                m.setBalance(m.getBalance() + (amount - share));
+            } else {
+                m.setBalance(m.getBalance() - share);
+            }
+        }
+    }
+}
+
+
+class Group {
+    private String groupId;
+    private String name;
+    private List<Member> members = new ArrayList<>();
+    private List<Expense> expenses = new ArrayList<>();
+
+    public Group(String groupId, String name) {
+        this.groupId = groupId;
+        this.name = name;
+    }
+
+    public String getGroupId() { return groupId; }
+    public String getName() { return name; }
+    public List<Member> getMembers() { return members; }
+    public List<Expense> getExpenses() { return expenses; }
+
+    public void addMember(Member m) { members.add(m); }
+    public void addExpense(Expense e) {
+        e.split(); 
+        expenses.add(e);
+    }
+
+    public void printBalances() {
+        System.out.println("\n--- Balances for Group: " + name + " ---");
+        for (Member m : members) {
+            System.out.println(m.getName() + ": " + String.format("%.2f", m.getBalance()));
+        }
+        System.out.println("----------------------------");
+    }
+}
+
+
+class SplitService {
+    private Map<String, Group> groups = new HashMap<>();
+
+    public void addGroup(Group g) { groups.put(g.getGroupId(), g); }
+    public Group getGroup(String id) { return groups.get(id); }
+
+    public void suggestSettlements(Group g) {
+        System.out.println("\nSuggested Settlements:");
+        List<Member> debtors = g.getMembers().stream().filter(m -> m.getBalance() < 0).collect(Collectors.toList());
+        List<Member> creditors = g.getMembers().stream().filter(m -> m.getBalance() > 0).collect(Collectors.toList());
+
+        for (Member d : debtors) {
+            double debt = -d.getBalance();
+            for (Member c : creditors) {
+                if (debt <= 0) break;
+                double credit = c.getBalance();
+                if (credit <= 0) continue;
+                double settleAmount = Math.min(debt, credit);
+                System.out.println(d.getName() + " pays " + c.getName() + " ₹" + settleAmount);
+                d.setBalance(d.getBalance() + settleAmount);
+                c.setBalance(c.getBalance() - settleAmount);
+                debt -= settleAmount;
+            }
+        }
+    }
+}
+
+public class SplitAppMain {
+    public static void main(String[] args) {
+        
+        Member m1 = new Member("M1", "Shri", "shri@mail.com", 1000);
+        Member m2 = new Member("M2", "Hema", "kumar@mail.com", 800);
+        Member m3 = new Member("M3", "Anu", "arun@mail.com", 600);
+
+        Group g = new Group("G1", "Trip Expenses");
+        g.addMember(m1);
+        g.addMember(m2);
+        g.addMember(m3);
+         
+        g.addExpense(new EqualSplit("E1", m1, 900, "Hotel", g.getMembers()));
+
+        Map<Member, Double> percents = new HashMap<>();
+        percents.put(m1, 40.0);
+        percents.put(m2, 30.0);
+        percents.put(m3, 30.0);
+        g.addExpense(new PercentSplit("E2", m2, 600, "Food", g.getMembers(), percents));
+
+        Map<Member, Double> exacts = new HashMap<>();
+        exacts.put(m1, 200.0);
+        exacts.put(m2, 300.0);
+        exacts.put(m3, 500.0);
+        g.addExpense(new ExactSplit("E3", m3, 1000, "Cab", g.getMembers(), exacts));
+
+        g.printBalances();
+
+        SplitService service = new SplitService();
+        service.addGroup(g);
+        service.suggestSettlements(g);
+
+        g.printBalances();
+    }
+}
